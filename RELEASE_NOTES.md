@@ -1,1 +1,1 @@
-Fixes stray tiles and wrong border colours on consoles without the Super Game Module. The cart now answers the console on time while the emulator is busy.
+A wrong border colour or a stray piece of the picture now goes away by itself. The cart sends the screen's settings and picture again all the time, so anything the console read wrong is put right within a second or so.

@@ -173,6 +173,47 @@ static void chase(dlp_t *p, out_t *w) {
     }
 }
 
+// The kernel's registers (kernel/dlkernel.asm, regs; R1 and R7 are the list's). A byte the console
+// reads wrong can land in one of them, a wrong border say, and stay till RESET, so they go again,
+// one at a time: in a field with room left, and at least every fifth field while the picture takes
+// all the room (all eight in 40 fields, about 0.7 s).
+static const uint8_t kernel_regs[8] = {0x02, R1_ON, 0x06, 0xFF, 0x03, 0x36, 0x07, 1};
+
+static void reg_again(dlp_t *p, out_t *w) {
+    if (w->pk >= DLP_VIDEO) return;
+    unsigned r = p->reg_next++ & 7;
+    uint8_t v = r == 1 ? (p->blank_sent ? R1_OFF : R1_ON) : r == 7 ? p->border_sent : kernel_regs[r];
+    put_reg(w, v, (uint8_t)r);
+    p->reg_wait = 0;
+}
+
+// What the console should have, sent again in the packets a field has left (they would be IDLE),
+// 8 bytes at a time: the patterns, the colours, the names (0..255 three times) and the sprites'
+// end mark, as the kernel set them, all of it every 18 quiet fields. A byte the console misread
+// comes right by itself.
+#define AGAIN_NAMES     (2 * DLP_CELLS)
+#define AGAIN_SPRITES   (AGAIN_NAMES + 96)
+#define AGAIN_ALL       (AGAIN_SPRITES + 1)
+
+static void cells_again(dlp_t *p, out_t *w) {
+    static const uint8_t sprites_off[8] = {0xD0};
+    while (w->pk < DLP_VIDEO) {
+        unsigned k = p->again;
+        p->again = (uint16_t)(k + 1 == AGAIN_ALL ? 0 : k + 1);
+        if (k < AGAIN_NAMES) {
+            unsigned t = k >= DLP_CELLS, i = k % DLP_CELLS;
+            put_cell(w, (int)(t * 0x2000 + i * 8), p->shadow[t] + i * 8);
+        } else if (k < AGAIN_SPRITES) {
+            unsigned j = k - AGAIN_NAMES;
+            uint8_t names[8];
+            for (unsigned b = 0; b < 8; b++) names[b] = (uint8_t)(j * 8 + b);
+            put_cell(w, (int)(0x1800 + j * 8), names);
+        } else {
+            put_cell(w, 0x1B00, sprites_off);
+        }
+    }
+}
+
 static int finish(dlp_t *p, out_t *w, uint8_t *list) {
     if (p->border != p->border_sent) {
         put_reg(w, p->border, 7);
@@ -182,11 +223,14 @@ static int finish(dlp_t *p, out_t *w, uint8_t *list) {
         put_reg(w, p->blank ? R1_OFF : R1_ON, 1);
         p->blank_sent = p->blank;
     }
+    if (++p->reg_wait >= 5) reg_again(p, w);
     chase(p, w);
     if (p->target_done && p->want && p->want != p->target_pic && w->pk < DLP_VIDEO) {
         load_picture(p, p->want);       // done early: the next one starts now
         chase(p, w);
     }
+    reg_again(p, w);
+    cells_again(p, w);
     while (w->pk < DLP_VIDEO) put_simple(w, OP_IDLE);
     put_simple(w, OP_KEYS);
     put_simple(w, OP_END);
