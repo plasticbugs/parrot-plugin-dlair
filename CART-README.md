@@ -43,4 +43,4 @@ The Z80 and AY-3-8910 code comes from pico-dragonslair (https://github.com/PicoP
 
 The plugin itself is by Parrot Cart. It's free, and it's under the GPL-3.0. Its source is linked next to its download.
 
-Dragon's Lair is a trademark of its owners. This plugin contains none of the game.
+Dragon's Lair is a trademark of its owner. This plugin isn't made or approved by them. It contains none of the game.
