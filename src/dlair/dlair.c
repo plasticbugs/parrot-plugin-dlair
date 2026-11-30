@@ -61,6 +61,7 @@
 
 static dlp_t play;
 static uint8_t list[DLP_LIST_MAX];
+_Static_assert(DLP_LIST_MAX <= CVF_LIST_MAX, "a list fits at $9000 (kernel/dlkernel.asm's WINDOW)");
 static size_t list_len;
 static bool list_pending;
 static fs_t fs;

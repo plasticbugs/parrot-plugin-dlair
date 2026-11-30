@@ -5,7 +5,7 @@
 ; samples a packet, every packet 438 T, 614 T with the console's PSG waits)
 ; fed with cvframes lists: each list is one field of the arcade's laserdisc,
 ; 97 packets (194 samples, 11,660 Hz on the console), ending with KEYS (the
-; controller, reported in the address) and END (take the next list at $C000
+; controller, reported in the address) and END (take the next list at $9000
 ; and start it). A list that comes round again plays again: its writes are
 ; absolute, so only its sound repeats.
 ;
@@ -17,7 +17,7 @@
 ;                           $FFD0+fires (cvframes.h)
 ;     4 REG   A 4 v r|$80 B VDP register r = v (an ADDR must follow before
 ;                           a CONT: the write moves the VDP's address)
-;     5 END   A 5 B         $FFF0+seq takes the next list; back to $C000
+;     5 END   A 5 B         $FFF0+seq takes the next list; back to $9000
 ;
 ;   every path: 438 T, sample A at 0, sample B at 219 (test/dlcycles.py);
 ;   the three writes of a sample are 18 T apart; VRAM writes >= 28 actual T
@@ -25,7 +25,13 @@
 ;
 ; At the start the kernel clears VRAM (patterns and colours 0, names 0..255
 ; three times, sprites off) and waits for a list whose first byte is a PSG
-; volume byte (bit 7 set): before the cart's first list $C000 holds zeros.
+; volume byte (bit 7 set): before the cart's first list $9000 holds zeros.
+;
+; The list is in the kernel's own 8K ($8000-$9FFF): the cart serves $9000-
+; $9FFF from the list's bank (A12 picks it, cvfserve.S's LOOKUP), so through
+; a field A13-A15 stay as they are and the console's /8000 select stays the
+; one active, but for the selects at $FFC0+ (KEYS and the take). A list is
+; 4K at most (cvframes.h's CVF_LIST_MAX; dlplay.h's DLP_LIST_MAX is 1,649).
 ;
 ;   sjasmplus --nologo --sym=dlkernel.sym dlkernel.asm -> dlkernel.bin (16K)
 ;
@@ -43,7 +49,7 @@ JOY_MODE        EQU     0xC0            ; out: the controllers read the joystick
 CTRL1           EQU     0xFC
 STACK_TOP       EQU     0x7400
 SEQ             EQU     0x7000          ; lists taken, mod 16
-WINDOW          EQU     0xC000
+WINDOW          EQU     0x9000          ; the list (cvframes.h: CVF_LIST_AT)
 
                 ORG     0x8000
                 DB      0x55,0xAA               ; skip the BIOS title screen
@@ -69,7 +75,7 @@ start:          di
                 call    vdp_init
                 out     (JOY_MODE),a
 
-; the first list: take until $C000 starts with a PSG byte
+; the first list: take until $9000 starts with a PSG byte
 first:          ld      a,(SEQ)
                 inc     a
                 ld      (SEQ),a
@@ -336,6 +342,7 @@ pseq:           DB      0x9F,0xBF,0xDF,0xFF
                 DB      0xC1,0x00
 
 codeend:
+                ASSERT  codeend <= 0x9000       ; the kernel below its list
                 ORG     0xBFFF
                 DB      0xFF
                 SAVEBIN "dlkernel.bin",0x8000,0x4000
