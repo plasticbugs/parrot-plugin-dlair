@@ -60,6 +60,9 @@ typedef struct {
     // counts, for the menu's note and the Mac test
     uint32_t fields, pictures, drawn, cells, sectors, read_fail;
     bool target_done;
+    uint16_t again;                     // the next 8 bytes of VRAM sent again in the room a field has left
+    uint8_t reg_next;                   // the next register sent again
+    uint8_t reg_wait;                   // fields since one was
 } dlp_t;
 
 // header: DLAIR.DAT's (checked); vbi: its table; rom: the board's ROMs
