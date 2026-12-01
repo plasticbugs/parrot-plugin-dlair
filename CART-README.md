@@ -39,7 +39,7 @@ The arcade board and the laserdisc player are ports of MAME's code, which is und
 - Ryan Holtz, for the LD-V1000 player.
 - Juergen Buchmueller and Andrei Holub, for the Z80 CPU.
 
-The Z80 and AY-3-8910 code comes from pico-dragonslair (https://github.com/PicoPlus-devel/pico-dragonslair), under the GPL-3.0. The converter reads CHD files with libchdr, under the BSD-3-Clause license, and decodes the disc's sound with dr_flac by David Reid. The zip reader follows Mark Adler's puff, from zlib. USB support comes from TinyUSB by Ha Thach, under the MIT license. You can find MAME at https://www.mamedev.org.
+The Z80 and AY-3-8910 code comes from pico-dragonslair (https://github.com/PicoPlus-devel/pico-dragonslair), under the GPL-3.0. The converter reads CHD files with libchdr, under the BSD-3-Clause license, and decodes the disc's sound with dr_flac by David Reid. The zip reader follows Mark Adler's puff, from zlib. USB support comes from TinyUSB by Ha Thach, under the MIT license. The Xbox pad support is ported from OGX-Mini by wiredOpposite, OpenStickCommunity, Jason Skuby and Ryan Wendland, under the MIT license. You can find MAME at https://www.mamedev.org.
 
 The plugin itself is by Parrot Cart. It's free, and it's under the GPL-3.0. Its source is linked next to its download.
 
