@@ -1,6 +1,7 @@
 0.1.13-dips (a test build, not a release):
 
 - Keypad 3, or a USB pad's Home button, opens the game's settings: lives, difficulty, demo sounds, free play and the price of a game, as the arcade's DIP switches. They're kept in `dlair.dip` in `/DLAIR`, and a change starts the game again. The disc's first picture then comes about 35 seconds later, as when the game starts.
+- lib/dips from the kit's 8e28ceb.
 
 Changes since 0.1.10:
 
