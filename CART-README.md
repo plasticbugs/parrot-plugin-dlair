@@ -11,14 +11,17 @@ This plugin plays the 1983 Dragon's Lair laserdisc arcade game on the ColecoVisi
 
 The converter checks that the CHD is the disc MAME lists for `dlair` before it starts. Only that set works.
 
+The game's settings are kept in `dlair.dip` in `/DLAIR`, made the first time you change one.
+
 ## Controls
 
 On the ColecoVision controller:
 
 - The joystick moves Dirk.
 - Either fire button swings the sword.
-- Keypad * or # adds a coin. The game takes two coins for a credit.
+- Keypad * or # adds a coin. As the game comes, it takes two coins for a credit.
 - Keypad 1 starts a one-player game, and keypad 2 a two-player game.
+- Keypad 3 (or a USB pad's Home button): the game's settings, its DIP switches. The stick picks one and changes it, fire or 3 goes back, and 0 puts back the factory's settings. A change starts the game again, and the disc's first picture comes about 35 seconds later, as when the game starts.
 - Press RESET on the console to go back to the menu, or hold both fire buttons and \* for 2 seconds (Select and Start on a USB pad).
 
 On a USB pad, through a powered hub:

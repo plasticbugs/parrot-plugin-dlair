@@ -5,7 +5,8 @@
 //   the sword   either fire button; a pad's face buttons, L, R, ZL, ZR
 //   coin        keypad * or #; a pad's - (one coin a press)
 //   start       keypad 1 (one player), 2 (two players); a pad's + (one)
-// (* or # for a coin and 1 and 2 for the starts are the arcade plugins' keys)
+// (* or # for a coin and 1 and 2 for the starts are the arcade plugins' keys;
+// 3 opens the settings page, lib/dips, and 0 is its factory settings)
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -15,6 +16,13 @@
 
 // the ColecoVision keypad's codes, as the kernel reports them
 enum { DLKEY_1 = 0xD, DLKEY_2 = 0x7, DLKEY_STAR = 0x9, DLKEY_HASH = 0x6, DLKEY_NONE = 0xF };
+
+// the keypad's digit (0-9) from its code, or -1 (* and #, none), for the
+// settings page's keys (dips_keys())
+static inline int dlpad_digit(uint8_t key) {
+    static const int8_t digit[16] = {-1, 8, 4, 5, -1, 7, -1, 2, -1, -1, 0, 9, 3, 1, 6, -1};
+    return digit[key & 15];
+}
 
 // A coin is a pulse of DLPAD_COIN fields from the press, however long it is
 // held (a coin switch held shut looks jammed to a coin routine); another

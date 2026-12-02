@@ -67,12 +67,15 @@ add_custom_command(
     COMMAND python3 ${DL}/tools/mkpsgtab.py ${S}/ladder.json ${GEN}/dlpsg.h
     DEPENDS ${DL}/tools/mkpsgtab.py ${S}/ladder.json)
 
-set(OURS ${S}/dlair.c ${S}/dlplay.c ${S}/dlmachine.c ${S}/dlcardio.c ${S}/core/z80.c ${S}/core/ay8910.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c)
+# the settings page (lib/dips: keypad 3, the board's DIP switches in dlair.dip)
+set(DIPS ${CMAKE_CURRENT_LIST_DIR}/lib/dips)
+set(OURS ${S}/dlair.c ${S}/dlplay.c ${S}/dlmachine.c ${S}/dlcardio.c ${S}/core/z80.c ${S}/core/ay8910.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c
+    ${DIPS}/dips.c ${DIPS}/dipscard.c)
 set_source_files_properties(${S}/dlair.c ${S}/dlplay.c ${S}/dlmachine.c ${S}/dlcardio.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 set_source_files_properties(${S}/core/z80.c ${S}/core/ay8910.c PROPERTIES COMPILE_OPTIONS "-O3")
 
 add_executable(dlair ${OURS} ${PARROTCART_SDK}/midihello/vdp.c ${GEN}/dlkernel.h ${GEN}/dlpsg.h)
-target_include_directories(dlair PRIVATE ${DL} ${DL}/core ${GEN} ${PARROTCART_SDK}/midihello)
+target_include_directories(dlair PRIVATE ${DL} ${DL}/core ${GEN} ${PARROTCART_SDK}/midihello ${CMAKE_CURRENT_LIST_DIR}/lib)
 target_compile_definitions(dlair PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0 DLAIR_DIAG=${DIAG_VAL})
 cvframes_use(dlair)
 cvframes_serve2(dlair)      # core 1's bus loop acts on two samples of the pins that agree (sdk/cvfserve.S)
@@ -81,5 +84,5 @@ cvpad_use(dlair)                            # USB game pads: the port is a host
 cvpsram_use(dlair)                          # the disc's frame numbers
 pico_enable_stdio_usb(dlair 0)
 pico_enable_stdio_uart(dlair 0)
-cvcart_plugin(dlair ID parrotcart.dlair NAME "Dragon's Lair" VERSION 0.1.12 BY "Parrot Cart"
+cvcart_plugin(dlair ID parrotcart.dlair NAME "Dragon's Lair" VERSION 0.1.13 BY "Parrot Cart"
               HOME /DLAIR USES usb-host ICON src/dlair/dlair_icon.txt FILE DLAIR.CVP README CART-README.md)

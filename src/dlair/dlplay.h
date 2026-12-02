@@ -77,10 +77,15 @@ int dlp_field(dlp_t *p, uint16_t inputs, uint8_t *list);
 
 // A still picture (a message): px[192][256] a colour a pixel as vdp.h's
 // canvas has it, where 0 and 1 are both black (C_BLACK is 1); every other
-// colour shows as fg on black. Then dlp_still_field() for each field
-// (silence).
+// colour shows as fg on black (fg 0: in its own colour, one colour in each
+// 8-pixel run, as the settings page's lines are). Then dlp_still_field()
+// for each field (silence).
 void dlp_still(dlp_t *p, const uint8_t px[192][256], uint8_t fg);
 int dlp_still_field(dlp_t *p, uint8_t *list);
+// The game again after stills over it (the settings page), the board where
+// it stopped: the next dlp_field() draws the player's picture again, by the
+// cells that differ (the colour table the disc's again, if it has none).
+void dlp_resume(dlp_t *p);
 
 // The backdrop (the border, and the whole screen while it is blanked) in
 // colour c (1 black), from the next list on: the plugin's diagnostic build

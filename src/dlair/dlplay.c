@@ -272,17 +272,25 @@ int dlp_field(dlp_t *p, uint16_t inputs, uint8_t *list) {
 void dlp_still(dlp_t *p, const uint8_t px[192][256], uint8_t fg) {
     for (int y = 0; y < 192; y++)
         for (int c = 0; c < 32; c++) {
-            uint8_t b = 0;
+            uint8_t b = 0, f = fg ? fg : 15;
             for (int k = 0; k < 8; k++)
-                if (px[y][c * 8 + k] > 1) b |= (uint8_t)(0x80 >> k);
-            p->target[0][(y / 8) * 256 + c * 8 + y % 8] = b;
+                if (px[y][c * 8 + k] > 1) {
+                    b |= (uint8_t)(0x80 >> k);
+                    if (!fg) f = px[y][c * 8 + k];
+                }
+            const int at = (y / 8) * 256 + c * 8 + y % 8;
+            p->target[0][at] = b;
+            p->target[1][at] = (uint8_t)(f << 4 | 1);
         }
-    memset(p->target[1], (uint8_t)(fg << 4 | 1), DLC_PATTERN);
     p->target_pic = 0;
     p->want = 0;
     p->target_done = false;
     p->cursor = 0;
     p->blank = false;
+}
+
+void dlp_resume(dlp_t *p) {
+    if (!p->h.has_colour) memset(p->target[1], p->h.colour, DLC_PATTERN);
 }
 
 int dlp_still_field(dlp_t *p, uint8_t *list) {

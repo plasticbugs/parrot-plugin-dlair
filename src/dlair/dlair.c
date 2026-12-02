@@ -13,6 +13,14 @@
 // in PSRAM, read once at the start. So is the list of DLAIR.DAT's clusters
 // when the card has it in more pieces than fsro maps (dlcardio.h).
 //
+// Keypad 3 (or a USB pad's Home) opens the settings page: the board's DIP
+// switches by MAME's names (lib/dips, dlair_dips.h), kept in dlair.dip in
+// /DLAIR, beside the set. The board reads them at power on, so a change
+// starts it again: the disc's first picture comes about 35 seconds later,
+// as at the start. The page is drawn on the messages' canvas and sent by
+// the cells that differ, as the disc's pictures are; when it closes, the
+// player's picture comes back the same way.
+//
 // The menu's note (after RESET) says how far it got: "DL<stage> ...",
 // stages 1-6 below. With DLAIR_DIAG (cmake -DDLAIR_DIAG=ON; 0.1.1 had it)
 // the screen's border shows the same, after the kernel's own colours
@@ -53,6 +61,8 @@
 #include "dlcardio.h"
 #include "dlpad.h"
 #include "dlplay.h"
+#include "dips/dipscard.h"
+#include "dlair_dips.h"
 
 #define OPEN_US     20000           // serve the console this long before the card's (blocking) start
 #define WATCHDOG_MS 4000            // a hang reboots into the menu
@@ -67,11 +77,16 @@ static bool list_pending;
 static fs_t fs;
 static fs_file_t dat;
 static dl_dat_t dat_map;                    // DLAIR.DAT's sectors on the card
+static dlc_header_t head;                   // its header (the board's restart takes it again)
 static uint8_t rom[DL_ROM_SIZE];
 static union {
-    canvas_t canvas;                // a message's
+    canvas_t canvas;                // a message's, and the settings page's while the game runs
     uint8_t file[FILE_MAX];         // a file looked at for ROMs
 } big __attribute__((aligned(4)));
+static dips_t dips;                         // the settings page and the board's switches
+static char dips_buf[FS_LNAME];
+static const char *dips_where = "/";        // the set's folder (/DLAIR), where dlair.dip is kept
+static uint8_t sector[512];
 
 // ---- the console, a list a field -----------------------------------------------------
 static void publish(void) {
@@ -175,6 +190,60 @@ static void update_note(void) {
     us_max = 0;
 }
 
+// ---- the settings page (lib/dips's dips_frame()) -----------------------------------------
+// The board stops while it's up; the lists are stills, the page and silence.
+
+// the board's switches from the page's (after dlp_game(), whose dl_init()
+// sets MAME's defaults; dl_reset() has given them to the AY's ports, which
+// the game reads as registers 14 and 15)
+static void board_dips(void) {
+    play.m.dsw1 = dips_port(&dips, 0, play.m.dsw1);
+    play.m.dsw2 = dips_port(&dips, 1, play.m.dsw2);
+    play.m.ay.port_in[0] = play.m.dsw1;
+    play.m.ay.port_in[1] = play.m.dsw2;
+}
+
+// dips_draw()'s text: a line on the canvas, its cells black first
+static void page_text(void *ctx, int col, int row, const char *s, uint8_t colour) {
+    (void)ctx;
+    canvas_fill(&big.canvas, col * 8, row * 8, (int)strlen(s) * 8, 8, C_BLACK);
+    canvas_text(&big.canvas, col * 8, row * 8, s, colour, 1);
+}
+
+static void page_open(void *ctx) {
+    (void)ctx;
+    canvas_init(&big.canvas);
+}
+
+static void page_list(void *ctx) {
+    (void)ctx;
+    if (dips.dirty) {
+        dips_draw(&dips, page_text, NULL);
+        dlp_still(&play, (const uint8_t(*)[VDP_W])big.canvas.px, 0);
+    }
+    list_len = (size_t)dlp_still_field(&play, list);
+    list_pending = true;
+}
+
+// the page closed: nothing changed, and the board carries on where it
+// stopped, its picture drawn again; or the switches changed (kept on the
+// card already) and the board starts again, as at the start
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        dlp_game(&play, &head, (const uint32_t *)CVPSRAM_CACHED, rom, dat_read, NULL);
+        board_dips();
+        drawn_at_note = 0;                  // (dlp_game() counts from 0 again)
+        set_stage(5, "game");
+        if (!dips.saved) cvf_note("Dragon's Lair: settings not saved");
+    } else {
+        dlp_resume(&play);
+    }
+    last_frames = cvf_frames();             // the late count from here
+}
+
+static const dips_calls_t page_calls = {page_open, page_list, page_back};
+
 int main(void) {
     static const cvf_config_t cfg = {dlkernel_bin, DLKERNEL_BIN_LEN, handoff_bin, HANDOFF_BIN_LEN};
     static const dlc_header_t none;
@@ -191,6 +260,7 @@ int main(void) {
 
     if (!cvsd_card_in() || !cvsd_init()) fail(cvsd_card_in() ? "THE CARD DIDN'T ANSWER" : "NO CARD IN THE SLOT", NULL, NULL, "Dragon's Lair: no card");
     if (fs_mount(&fs, cvsd_read) != FS_OK) fail("NO FAT OR EXFAT ON THE CARD", NULL, NULL, "Dragon's Lair: no FAT");
+    fs_set_writer(&fs, cvsd_write);         // the settings page's dlair.dip (nothing else is written)
     set_stage(2, "card");
     watchdog_enable(WATCHDOG_MS, true);
 
@@ -205,8 +275,8 @@ int main(void) {
     }
     set_stage(3, "ROMs");
     if (!cvpsram_init()) fail("THE CART'S PSRAM DIDN'T ANSWER", NULL, NULL, "Dragon's Lair: no PSRAM");
-    dlc_header_t h;
-    switch (dl_open_dat(&fs, &dat, &h, &dat_map, (uint32_t *)(CVPSRAM_CACHED + PSRAM_MAP_AT), PSRAM_MAP_MAX, card_tick)) {
+    dlc_header_t *h = &head;
+    switch (dl_open_dat(&fs, &dat, h, &dat_map, (uint32_t *)(CVPSRAM_CACHED + PSRAM_MAP_AT), PSRAM_MAP_MAX, card_tick)) {
     case DL_DAT_OK: break;
     case DL_DAT_MISSING: fail("NO DLAIR.DAT IN " DL_HOME, "MAKE IT FROM DLAIR.CHD WITH", "THE DLAIR-CONVERT TOOL", "Dragon's Lair: no DLAIR.DAT");
     case DL_DAT_UNFINISHED: fail("DLAIR.DAT ISN'T FINISHED", "RUN DLAIR-CONVERT AGAIN", "TO FINISH IT", "Dragon's Lair: DAT unfinished");
@@ -220,12 +290,17 @@ int main(void) {
         set_stage(4, what);
     }
     uint8_t *vbi = CVPSRAM_CACHED;
-    for (uint32_t i = 0; i < h.vbi_sectors; i++) {
-        if (!dat_read(NULL, h.vbi_sector + i, vbi + i * DLC_SECTOR)) fail("DLAIR.DAT CAN'T BE READ", NULL, NULL, "Dragon's Lair: read failed");
+    for (uint32_t i = 0; i < h->vbi_sectors; i++) {
+        if (!dat_read(NULL, h->vbi_sector + i, vbi + i * DLC_SECTOR)) fail("DLAIR.DAT CAN'T BE READ", NULL, NULL, "Dragon's Lair: read failed");
         if (!(i & 7)) card_tick();
     }
+    // the switches: MAME's, or the page's from dlair.dip
+    dips_init(&dips, &dlair_dips);
+    dips_where = dips_folder(&fs, DL_HOME, dips_buf);
+    dips_load(&dips, &fs, dips_where, sector);
     while (list_pending) service();         // the message's last list out
-    dlp_game(&play, &h, (const uint32_t *)vbi, rom, dat_read, NULL);    // VRAM keeps the message till the game draws
+    dlp_game(&play, h, (const uint32_t *)vbi, rom, dat_read, NULL);     // VRAM keeps the message till the game draws
+    board_dips();
     set_stage(5, "game");
     last_frames = cvf_frames();
 
@@ -240,9 +315,15 @@ int main(void) {
         cvf_input(&joy, &fire, &key);
         gamepad_t g;
         bool have = cvpad_get(0, &g);
-        list_len = (size_t)dlp_field(&play, dlpad_field(&pad, joy, fire, key, have ? &g : NULL), list);
-        list_pending = true;
-        if (stage == 5 && play.target_pic && !play.blank) set_stage(6, "picture");
+        const uint16_t in = dlpad_field(&pad, joy, fire, key, have ? &g : NULL);
+        const unsigned keys = dips_keys(in & DL_IN_UP, in & DL_IN_DOWN, in & DL_IN_LEFT, in & DL_IN_RIGHT, in & DL_IN_SWORD,
+                                        dlpad_digit(key), -1, have && (g.buttons & GP_HOME));
+        // the game's list, or the page's (page_list(); none the turn it closes)
+        if (dips_frame(&dips, keys, &fs, dips_where, sector, &page_calls, NULL)) {
+            list_len = (size_t)dlp_field(&play, in, list);
+            list_pending = true;
+            if (stage == 5 && play.target_pic && !play.blank) set_stage(6, "picture");
+        }
         publish();
         uint32_t us = time_us_32() - t0;
         if (us > us_max) us_max = us;

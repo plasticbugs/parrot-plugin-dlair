@@ -36,6 +36,11 @@ authors).
 - `RELEASE_NOTES.md`: the notes for the next release.
 - `tools/ci/`: the CI's setup script, and `cvpinfo.py`, which reads a .CVP's
   header.
+- `lib/dips/`: the starter kit's settings page for an arcade board's DIP
+  switches (keypad 3), and `tools/mkdips.py`, which made
+  `src/dlair/dlair_dips.h` from MAME (the command is in its header).
+- `test/`: the plugin on a Mac against the starter kit's models of the
+  console and the card (`test/run.sh`; its header says what it needs).
 
 ## Build
 
