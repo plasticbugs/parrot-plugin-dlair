@@ -1,6 +1,8 @@
-Changes since 0.1.12:
+Changes since 0.1.13:
 
-- Press 3 on the keypad, or Home on a USB pad, to open the game's settings: lives, difficulty, demo sounds, free play and the price of a game. They're the DIP switches of the arcade machine. A change starts the game again. The first picture from the disc comes about 35 seconds later, as it does when you start the plugin.
-- The settings are saved in `dlair.dip` in `/DLAIR`.
+- The Switch 2 Pro Controller works, plugged in with a cable.
+- New USB pads work as soon as the cart's firmware knows them (firmware 1.17 and later), without a new version of this plugin.
+- When the cart's light is turned off in the menu (firmware 1.18), it stays off while you play.
+- Files stored on the card in more than 1,024 pieces open now.
 
-Source: https://github.com/plasticbugs/parrot-plugin-dlair/tree/v0.1.13
+Source: https://github.com/plasticbugs/parrot-plugin-dlair/tree/v0.1.14
